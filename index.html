@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Deep Learning Labs — TensorFlow / Keras (বাংলা Slides)</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css" id="theme">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css">
+
+  <style>
+    :root { --accent:#38bdf8; --accent2:#f0abfc; --ok:#4ade80; --warn:#fbbf24; }
+    .reveal { font-size: 30px; }
+    .reveal h1 { font-size: 1.7em; color: var(--accent); text-shadow:none; }
+    .reveal h2 { color: var(--accent); text-shadow:none; font-size:1.35em; }
+    .reveal h3 { color: var(--accent2); text-shadow:none; }
+    .reveal section img { border:none; box-shadow:none; }
+    .reveal pre { width: 100%; font-size: 0.5em; box-shadow:none; }
+    .reveal pre code { border-radius: 8px; padding: 14px 16px; max-height: 520px; }
+    .bn { font-family: "Noto Sans Bengali","SolaimanLipi",system-ui,sans-serif; }
+    .tag { display:inline-block; background:var(--accent); color:#001018; font-weight:700;
+           padding:2px 12px; border-radius:20px; font-size:0.55em; letter-spacing:1px; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; text-align:left; }
+    .card { background:rgba(255,255,255,0.05); border:1px solid rgba(56,189,248,0.3);
+            border-radius:12px; padding:14px 18px; }
+    .reveal table { font-size:0.62em; }
+    .reveal table th { color:var(--accent); }
+    .warn { color:var(--warn); }
+    .ok { color:var(--ok); }
+    .small { font-size:0.7em; }
+    .reveal ul { display:block; }
+    .k { color:var(--accent2); font-weight:700; }
+    .footer { position:fixed; bottom:8px; right:14px; font-size:14px; opacity:0.5; }
+    .lead { font-size:0.8em; opacity:0.85; }
+    kbd { background:#1e293b; border:1px solid #334155; border-radius:5px; padding:1px 7px; font-size:0.7em;}
+  </style>
+</head>
+<body>
+<div class="footer">Deep Learning Labs · TensorFlow / Keras</div>
+<div class="reveal"><div class="slides">
+
+<!-- ===================== TITLE ===================== -->
+<section data-background-gradient="linear-gradient(135deg,#0f172a,#082f49)">
+  <span class="tag">SWE · Deep Learning</span>
+  <h1>Deep Learning Labs</h1>
+  <h3>TensorFlow / Keras — Lab 1, 2, 3</h3>
+  <p class="bn lead">প্রতিটা ফাংশন বুঝে নিজে কোড লেখার জন্য স্লাইড<br>(Understand every function &rarr; write the code yourself)</p>
+  <p class="small">Lab 1 — Tensors &amp; GradientTape &nbsp;·&nbsp; Lab 2 — RNN family &nbsp;·&nbsp; Lab 3 — CNN family</p>
+  <p class="small bn" style="opacity:0.6">নিচে/ডানে তীর চাপো, অথবা <kbd>Space</kbd> · overview: <kbd>Esc</kbd></p>
+</section>
+
+<!-- ===================== ROADMAP ===================== -->
+<section>
+  <h2>এই ৩টা ল্যাব কী শেখায়</h2>
+  <div class="grid">
+    <div class="card"><h3>Lab 1</h3><p class="bn small">Tensor, element-wise vs matrix গুণ, GradientTape দিয়ে gradient ও weight update, আর Keras দিয়ে <b>Binary Classification</b>.</p></div>
+    <div class="card"><h3>Lab 2</h3><p class="bn small">Synthetic তাপমাত্রা time-series বানানো, sliding-window, আর ৪ রকম <b>RNN</b> (SimpleRNN, LSTM, GRU, Bidirectional) তুলনা.</p></div>
+    <div class="card"><h3>Lab 3</h3><p class="bn small">একই ডেটায় <b>CNN</b> পরিবার — 1D, Dilated, Residual (ResNet) আর ডেমো 2D/3D — তুলনা.</p></div>
+    <div class="card"><h3 class="bn">কমন সুর</h3><p class="bn small">Lab 2 &amp; 3: একই CSV, একই window, regression (<code>loss=mse</code>), <b>MSE ছোট = ভালো</b>.</p></div>
+  </div>
+</section>
+
+<!-- ===================== SETUP ===================== -->
+<section>
+  <section>
+    <h2>Setup — লোকালে চালানোর নিয়ম</h2>
+    <p class="bn small">দরকারি লাইব্রেরি (একবার install):</p>
+    <pre><code class="language-bash" data-trim>pip install tensorflow numpy pandas matplotlib scikit-learn</code></pre>
+    <p class="bn small warn">⚠️ Lab 2 ও Lab 3-এ এই Colab-only লাইন লোকালে কাজ করবে না — বাদ দাও:</p>
+    <pre><code class="language-python" data-trim>from google.colab import drive      # ❌ লোকালে বাদ দাও
+drive.mount('/content/drive')       # ❌
+
+# CSV path সহজ করো:
+df = pd.read_csv("daily_temperature.csv")   # ✅ একই ফোল্ডারে</code></pre>
+  </section>
+  <section>
+    <h3>প্রতিটা মডেলের ধাপ একই (মনে রাখো)</h3>
+    <ol class="bn small">
+      <li><span class="k">ডেটা</span> — বানাও / পড়ো (NumPy, Pandas)</li>
+      <li><span class="k">প্রস্তুতি</span> — scale করো, আকার (shape) ঠিক করো</li>
+      <li><span class="k">মডেল</span> — layer সাজাও (<code>Sequential</code>/Functional)</li>
+      <li><span class="k">compile</span> — optimizer + loss ঠিক করো</li>
+      <li><span class="k">fit</span> — ট্রেন করো (epochs)</li>
+      <li><span class="k">evaluate / predict</span> — ফল যাচাই</li>
+    </ol>
+  </section>
+</section>
+
+<!-- ===================== LAB 1 ===================== -->
+<section data-background-gradient="linear-gradient(135deg,#082f49,#0f172a)">
+  <span class="tag">LAB 1</span>
+  <h1>Tensors, GradientTape<br>&amp; Binary Classification</h1>
+</section>
+
+<section>
+  <h2>Tensor তৈরি ও তথ্য</h2>
+  <pre><code class="language-python" data-trim data-line-numbers="1-6|8-9">import tensorflow as tf
+A = tf.constant([[1, 2],
+                 [3, 4]])     # 2x2 fixed tensor
+B = tf.constant([[5, 6],
+                 [7, 8]])
+
+print(A.shape)   # (2, 2) → সারি × কলাম
+print(A.ndim)    # 2      → কয় মাত্রা (dimension)</code></pre>
+  <ul class="bn small">
+    <li><code>tf.constant</code> → মান বদলায় না এমন tensor</li>
+    <li><code>.shape</code> = আকার, <code>.ndim</code> = মাত্রা সংখ্যা</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Element-wise vs Matrix গুণ <span class="bn">(খুব গুরুত্বপূর্ণ)</span></h2>
+  <pre><code class="language-python" data-trim data-line-numbers="1-2|4-5|7-8">add = A + B          # ঘরে-ঘরে যোগ → [[6,8],[10,12]]
+mul = A * B          # ঘরে-ঘরে গুণ → [[5,12],[21,32]]  (matrix নয়!)
+
+# আসল ম্যাট্রিক্স গুণ (সারি × কলাম):
+mm  = tf.matmul(A, B)   # → [[19,22],[43,50]]</code></pre>
+  <div class="card bn small"><span class="warn">মনে রাখো:</span> <code>A * B</code> = element-wise গুণ, কিন্তু <code>tf.matmul(A,B)</code> = ম্যাট্রিক্স গুণ। দুটো আলাদা!</div>
+</section>
+
+<section>
+  <h2>GradientTape — Gradient ও Weight Update</h2>
+  <pre><code class="language-python" data-trim data-line-numbers="1-2|4-5|7|9">l_rate = 0.1
+x = tf.Variable(3.0)             # Variable = train করা যায়
+
+with tf.GradientTape() as tape:  # রেকর্ডার
+    y = x**2 + 2*x + 1           # y = x² + 2x + 1
+
+gradient = tape.gradient(y, x)   # dy/dx = 2x+2 → x=3 হলে 8.0
+
+x_new = x - l_rate * gradient    # 3.0 - 0.1*8.0 = 2.2</code></pre>
+  <ul class="bn small">
+    <li><b>সূত্র:</b> <code>new = old − (learning_rate × gradient)</code></li>
+    <li>এটাই Neural Network শেখার মূল নিয়ম (Gradient Descent এক ধাপ)।</li>
+  </ul>
+</section>
+
+<section>
+  <h2 class="bn">Binary Classification — ডেটা</h2>
+  <p class="bn small">২টা সংখ্যা দিলে উত্তর <b>0 নাকি 1</b> (দুই শ্রেণি)।</p>
+  <pre><code class="language-python" data-trim>import numpy as np
+X = np.array([[0,0],[0,1],[1,0],[1,1],
+              [0.2,0.1],[0.9,0.8],[0.1,0.9],[0.8,0.2]], dtype=np.float32)
+y = np.array([0,0,0,1,0,1,0,1], dtype=np.float32)</code></pre>
+  <ul class="bn small">
+    <li><code>X</code> = ৮টা উদাহরণ, প্রতিটায় ২টা feature</li>
+    <li><code>y</code> = সঠিক উত্তর (label)</li>
+    <li><code>float32</code> → TensorFlow-এর পছন্দ (দ্রুত, কম মেমরি)</li>
+  </ul>
+</section>
+
+<section>
+  <h2 class="bn">মডেল গঠন — Sequential</h2>
+  <pre><code class="language-python" data-trim data-line-numbers="1|2|3|4|5">model = keras.Sequential([
+    keras.layers.Input(shape=(2,)),               # ইনপুট: ২ সংখ্যা
+    keras.layers.Dense(8, activation="relu"),     # hidden 1: 8 নিউরন
+    keras.layers.Dense(4, activation="relu"),     # hidden 2: 4 নিউরন
+    keras.layers.Dense(1, activation="sigmoid")   # output: 0~1 সম্ভাবনা
+])</code></pre>
+  <div class="grid">
+    <div class="card bn small"><b>Dense</b> = fully-connected স্তর (সব নিউরন সংযুক্ত)।</div>
+    <div class="card bn small"><b>ReLU</b> = ঋণাত্মক→0, non-linearity দেয়।<br><b>Sigmoid</b> = 0–1 এ চাপে → probability।</div>
+  </div>
+</section>
+
+<section>
+  <h2 class="bn">Compile · Train · Evaluate</h2>
+  <pre><code class="language-python" data-trim data-line-numbers="1-3|5-6|8">model.compile(optimizer="adam",
+              loss="binary_crossentropy",   # 2-শ্রেণির loss
+              metrics=["accuracy"])
+
+history = model.fit(X, y, epochs=50,
+                    validation_split=0.25, verbose=1)
+
+loss, acc = model.evaluate(X, y, verbose=0)</code></pre>
+  <ul class="bn small">
+    <li><b>adam</b> = স্মার্ট optimizer (auto weight update)</li>
+    <li><b>binary_crossentropy</b> = binary classification-এর loss</li>
+    <li><b>epochs=50</b> = পুরো ডেটা ৫০ বার · <b>validation_split</b> = ২৫% যাচাইয়ে</li>
+  </ul>
+</section>
+
+<section>
+  <h2 class="bn">Predict · Parameters · Loss গ্রাফ</h2>
+  <pre><code class="language-python" data-trim data-line-numbers="1-3|5-6|8-9">sample = np.array([[1, 1]], dtype=np.float32)
+prob = model.predict(sample, verbose=0)[0][0]
+pred = 1 if prob >= 0.5 else 0          # 0.5-এর বেশি → class 1
+
+total = sum(np.prod(v.shape) for v in model.trainable_variables)
+# 2x8+8=24, 8x4+4=36, 4x1+1=5 → মোট 65
+
+plt.plot(history.history["loss"]); plt.plot(history.history["val_loss"])
+plt.xlabel("Epoch"); plt.ylabel("Loss"); plt.legend(); plt.show()</code></pre>
+  <p class="bn small"><b>Params সূত্র:</b> <code>(inputs × units) + units</code> · গ্রাফ নিচে নামা = <span class="ok">শিখছে ✅</span></p>
+</section>
+
+<!-- ===================== LAB 2 ===================== -->
+<section data-background-gradient="linear-gradient(135deg,#082f49,#0f172a)">
+  <span class="tag">LAB 2</span>
+  <h1>RNN পরিবার দিয়ে<br>Temperature Prediction</h1>
+  <p class="bn lead">আগের ৫ দিন → পরের দিনের তাপমাত্রা</p>
+</section>
+
+<section>
+  <h2 class="bn">RNN পরিবার — কোনটা কখন</h2>
+  <table>
+    <tr><th>মডেল</th><th>কী করে</th><th>কখন</th></tr>
+    <tr><td>Simple RNN</td><td class="bn">hidden state পরের ধাপে</td><td class="bn">ছোট/সহজ সিকোয়েন্স</td></tr>
+    <tr><td>Stacked RNN</td><td class="bn">একাধিক RNN স্তর</td><td class="bn">জটিল প্যাটার্ন</td></tr>
+    <tr><td>LSTM</td><td class="bn">memory cell + gate</td><td class="bn">লম্বা নির্ভরতা</td></tr>
+    <tr><td>GRU</td><td class="bn">LSTM-এর হালকা রূপ</td><td class="bn">দ্রুত + long-term</td></tr>
+    <tr><td>Bidirectional</td><td class="bn">সামনে+পিছনে পড়ে</td><td class="bn">দু-দিকের তথ্য (text)</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2 class="bn">Synthetic ডেটা বানানো</h2>
+  <pre><code class="language-python" data-trim data-line-numbers="1|3|5-8|10">np.random.seed(42)                         # একই random প্রতিবার
+n = 1000
+dates = pd.date_range("2025-01-07", periods=n, freq="D")
+day = np.arange(n)
+seasonal   = 8 * np.sin(2*np.pi*day/365)   # বছরের ঋতু (বড় ঢেউ)
+short_term = 2 * np.sin(2*np.pi*day/30)    # মাসিক ছোট ওঠানামা
+trend      = 0.002 * day                   # ধীরে বাড়ার প্রবণতা
+noise      = np.random.normal(0, 1.2, n)   # এলোমেলো শব্দ
+temperature = 25 + seasonal + short_term + trend + noise</code></pre>
+  <p class="bn small"><code>sin</code> = ঢেউ (ঋতু) · <code>trend</code> = লম্বা সময়ে ওপরে · <code>noise</code> = বাস্তবতা</p>
+</section>
+
+<section>
+  <h2 class="bn">DataFrame → CSV</h2>
+  <pre><code class="language-python" data-trim>df = pd.DataFrame({
+    "date": dates,
+    "day": day + 1,                          # 1..1000
+    "temperature": np.round(temperature, 2)  # 2 দশমিক
+})
+df.to_csv("daily_temperature.csv", index=False)
+print(df.head(10)); print(df.shape)          # (1000, 3)</code></pre>
+  <div class="card bn small ok">✅ এই <code>daily_temperature.csv</code> রিপোতে দেওয়া আছে — Lab 2 ও Lab 3 দুটোই এটা ব্যবহার করে।</div>
+</section>
+
+<section>
+  <h2 class="bn">Sliding Window — সবচেয়ে জরুরি ধাপ</h2>
+  <p class="bn small">আগের ৫ দিন (X) → ৬ষ্ঠ দিন (y)। জানালা এক ঘর করে সরে।</p>
+  <pre><code class="language-python" data-trim data-line-numbers="1-3|5-8|10-11">temp = df["temperature"].values.reshape(-1, 1)
+scaler = MinMaxScaler()                 # সব মান 0~1 এ
+temp_scaled = scaler.fit_transform(temp)
+
+seq = 5; X, y = [], []
+for i in range(len(temp_scaled) - seq):
+    X.append(temp_scaled[i:i+seq])      # ৫ দিন
+    y.append(temp_scaled[i+seq])        # পরের দিন
+
+X = np.array(X)   # (995, 5, 1) = (samples, timesteps, features)
+y = np.array(y)   # (995, 1)</code></pre>
+  <p class="bn small warn">RNN ইনপুট সবসময় <b>3D</b>: (samples, timesteps, features)।</p>
+</section>
+
+<section>
+  <h2 class="bn">Train / Test ভাগ</h2>
+  <pre><code class="language-python" data-trim>split = int(len(X) * 0.8)          # 80% train, 20% test
+X_train, X_test = X[:split], X[split:]
+y_train, y_test = y[:split], y[split:]</code></pre>
+  <div class="card bn small warn">⚠️ Time-series-এ <b>shuffle করা হয় না</b> — সময়ের ক্রম ঠিক রেখে প্রথম 80% train, শেষ 20% test (ভবিষ্যৎ দিয়ে টেস্ট)।</div>
+</section>
+
+<section>
+  <h2 class="bn">৪টা মডেল — গঠন প্রায় একই</h2>
+  <pre><code class="language-python" data-trim data-line-numbers="1-4|6|7">model = Sequential([
+    SimpleRNN(8, input_shape=(5, 1)),   # 8 = ইউনিট সংখ্যা
+    Dense(1)                            # 1 সংখ্যা (temp) আউটপুট
+])
+model.compile(optimizer="adam", loss="mse")   # regression → MSE
+model.fit(X_train, y_train, epochs=20, verbose=1)</code></pre>
+  <p class="bn small">শুধু RNN layer বদলে ৪টা মডেল:</p>
+  <pre><code class="language-python" data-trim>SimpleRNN(8, input_shape=(5,1))                       # (ক) Simple
+LSTM(8, input_shape=(5,1))                            # (খ) LSTM
+GRU(8, input_shape=(5,1))                             # (গ) GRU
+Bidirectional(SimpleRNN(8, input_shape=(5,1)))        # (ঘ) Bidirectional</code></pre>
+</section>
+
+<section>
+  <h2 class="bn">সব মডেল তুলনা</h2>
+  <pre><code class="language-python" data-trim>rnn  = simple_rnn_model.evaluate(X_test, y_test, verbose=0)
+lstm = lstm_model.evaluate(X_test, y_test, verbose=0)
+gru  = gru_model.evaluate(X_test, y_test, verbose=0)
+bi   = bidirectional_rnn_model.evaluate(X_test, y_test, verbose=0)
+print("Simple RNN MSE:", rnn, " LSTM:", lstm, " GRU:", gru, " Bi:", bi)</code></pre>
+  <div class="card bn small"><b>MSE</b> (Mean Squared Error) যত ছোট, মডেল তত ভালো। এই সহজ ডেটায় সবাই কাছাকাছি।</div>
+</section>
+
+<!-- ===================== LAB 3 ===================== -->
+<section data-background-gradient="linear-gradient(135deg,#082f49,#0f172a)">
+  <span class="tag">LAB 3</span>
+  <h1>CNN পরিবার দিয়ে<br>Temperature Prediction</h1>
+</section>
+
+<section>
+  <h2 class="bn">CNN পরিবার — কোনটা কীসের জন্য</h2>
+  <table>
+    <tr><th>মডেল</th><th class="bn">ব্যবহার</th></tr>
+    <tr><td>1D CNN</td><td class="bn">time-series, audio, signal ✅ (এই ডেটা)</td></tr>
+    <tr><td>2D CNN</td><td class="bn">ছবি (image)</td></tr>
+    <tr><td>3D CNN</td><td class="bn">ভিডিও, 3D স্ক্যান</td></tr>
+    <tr><td>Dilated CNN</td><td class="bn">লম্বা-পাল্লার প্যাটার্ন (কম param)</td></tr>
+    <tr><td>Residual (ResNet)</td><td class="bn">খুব গভীর CNN</td></tr>
+  </table>
+  <p class="bn small">ডেটা 1D → <b>1D CNN স্বাভাবিক</b>; 2D/3D শুধু reshape-ডেমো।</p>
+</section>
+
+<section>
+  <h2 class="bn">ডেটা প্রস্তুতি (Lab 2-এর মতোই)</h2>
+  <pre><code class="language-python" data-trim>df = pd.read_csv("daily_temperature.csv")
+temp = df["temperature"].values.reshape(-1, 1)
+temp_scaled = MinMaxScaler().fit_transform(temp)   # 0~1
+
+seq = 5; X, y = [], []
+for i in range(len(temp_scaled) - seq):
+    X.append(temp_scaled[i:i+seq]); y.append(temp_scaled[i+seq])
+X, y = np.array(X), np.array(y)                    # (995,5,1), (995,1)
+split = int(len(X)*0.8)
+X_train, X_test, y_train, y_test = X[:split], X[split:], y[:split], y[split:]</code></pre>
+</section>
+
+<section>
+  <h2>1D CNN</h2>
+  <pre><code class="language-python" data-trim data-line-numbers="2|3|4|5">one_d = Sequential([
+    Conv1D(filters=16, kernel_size=2, activation="relu",
+           input_shape=(5, 1)),     # 16 প্যাটার্ন, জানালা=2 দিন
+    GlobalAveragePooling1D(),        # গড় → সমতল ভেক্টর
+    Dense(8, activation="relu"),
+    Dense(1)
+])
+one_d.compile(optimizer="adam", loss="mse")
+one_d.fit(X_train, y_train, epochs=20, verbose=1)</code></pre>
+  <ul class="bn small">
+    <li><code>filters</code> = ক'টা প্যাটার্ন-ডিটেক্টর · <code>kernel_size</code> = জানালার আকার</li>
+    <li><code>GlobalAveragePooling1D</code> = Flatten-এর হালকা বিকল্প</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Dilated CNN</h2>
+  <pre><code class="language-python" data-trim data-line-numbers="3">Conv1D(filters=16,
+       kernel_size=2,
+       dilation_rate=2,          # ← একমাত্র পার্থক্য
+       activation="relu",
+       input_shape=(5, 1))</code></pre>
+  <div class="card bn small"><b>dilation_rate=2</b> → filter-এর ঘরে ফাঁক রাখে। একই ছোট kernel দিয়ে <b>বড় এলাকা</b> দেখা যায়, parameter না বাড়িয়েই।</div>
+</section>
+
+<section>
+  <h2>Residual CNN — Functional API</h2>
+  <pre><code class="language-python" data-trim data-line-numbers="1|3-5|7-8|10|12-14">inputs = Input(shape=(5, 1))
+
+x = Conv1D(16, 2, padding="same", activation="relu")(inputs)  # main path
+x = Conv1D(16, 2, padding="same")(x)
+
+shortcut = Conv1D(16, 1, padding="same")(inputs)  # shortcut path
+
+x = Add()([x, shortcut])          # ← residual: output + input
+x = GlobalAveragePooling1D()(x)
+x = Dense(8, activation="relu")(x)
+outputs = Dense(1)(x)
+model = Model(inputs=inputs, outputs=outputs)</code></pre>
+  <ul class="bn small">
+    <li><b>Residual</b> = main path + ইনপুট সরাসরি <b>Add</b> → গভীর নেট সহজে ট্রেন</li>
+    <li><code>padding="same"</code> → দৈর্ঘ্য একই থাকে (Add-এ আকার মেলে)</li>
+  </ul>
+</section>
+
+<section>
+  <h2 class="bn">2D / 3D CNN — শুধু reshape ডেমো</h2>
+  <pre><code class="language-python" data-trim data-line-numbers="1-2|4-6|8-9">X_train_2d = X_train.reshape(-1, 5, 1, 1)       # ছবির মতো আকার
+Conv2D(8, (2, 1), activation="relu", input_shape=(5, 1, 1))
+
+X_train_3d = X_train.reshape(-1, 5, 1, 1, 1)    # 3D আকার
+Conv3D(8, (2, 1, 1), activation="relu", input_shape=(5, 1, 1, 1))
+# এরপর Flatten() → Dense(8) → Dense(1)</code></pre>
+  <div class="card bn small warn">⚠️ তাপমাত্রা 1D ডেটা — 2D/3D জোর করে লাগানো, শুধু দেখানোর জন্য। বাস্তবে সুবিধা দেয় না।</div>
+</section>
+
+<section>
+  <h2 class="bn">চূড়ান্ত তুলনা</h2>
+  <pre><code class="language-python" data-trim>print("1D CNN MSE :", one_d_cnn_loss)
+print("2D CNN MSE :", cnn_2d_mse)
+print("3D CNN MSE :", cnn_3d_mse)</code></pre>
+  <div class="card bn small ok">উপসংহার: এই এক-মাত্রিক ডেটায় সাধারণত <b>1D CNN</b>-ই সবচেয়ে মানানসই ও ভালো।</div>
+</section>
+
+<!-- ===================== CHEAT SHEET ===================== -->
+<section>
+  <h2 class="bn">ফাংশন Cheat-Sheet</h2>
+  <table class="small">
+    <tr><th>Function</th><th class="bn">কাজ</th></tr>
+    <tr><td><code>tf.constant</code></td><td class="bn">fixed tensor</td></tr>
+    <tr><td><code>tf.Variable</code></td><td class="bn">train-যোগ্য মান</td></tr>
+    <tr><td><code>tf.matmul</code></td><td class="bn">matrix গুণ (vs <code>*</code> element-wise)</td></tr>
+    <tr><td><code>GradientTape</code></td><td class="bn">gradient রেকর্ড/হিসাব</td></tr>
+    <tr><td><code>Sequential</code> / <code>Model</code></td><td class="bn">স্তরে স্তরে / Functional মডেল</td></tr>
+    <tr><td><code>Dense</code></td><td class="bn">fully-connected স্তর</td></tr>
+    <tr><td><code>relu / sigmoid</code></td><td class="bn">non-linearity / 0–1 probability</td></tr>
+    <tr><td><code>compile</code></td><td class="bn">optimizer + loss ঠিক করা</td></tr>
+    <tr><td><code>fit / evaluate / predict</code></td><td class="bn">ট্রেন / স্কোর / অনুমান</td></tr>
+    <tr><td><code>MinMaxScaler</code></td><td class="bn">মান 0–1 এ আনা</td></tr>
+    <tr><td><code>Conv1D / GlobalAveragePooling1D</code></td><td class="bn">CNN feature + সমতল</td></tr>
+    <tr><td><code>Add</code></td><td class="bn">residual যোগ</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2 class="bn">দ্রুত রেফারেন্স — কোন loss / output</h2>
+  <div class="grid">
+    <div class="card"><h3>Classification</h3>
+      <p class="bn small">output: <code>Dense(1, "sigmoid")</code><br>loss: <code>binary_crossentropy</code><br>metric: <code>accuracy</code><br>নিয়ম: prob ≥ 0.5 → class 1</p></div>
+    <div class="card"><h3>Regression</h3>
+      <p class="bn small">output: <code>Dense(1)</code> (activation নেই)<br>loss: <code>mse</code><br>ভালো = <b>MSE ছোট</b></p></div>
+  </div>
+  <p class="bn small" style="margin-top:14px">Lab 1 (অংশ B) = classification · Lab 2 &amp; 3 = regression</p>
+</section>
+
+<!-- ===================== END ===================== -->
+<section data-background-gradient="linear-gradient(135deg,#0f172a,#082f49)">
+  <h1 class="bn">শেষ — এখন নিজে লিখে ফেলো 🚀</h1>
+  <ul class="bn small" style="display:inline-block;text-align:left">
+    <li>রিপোতে আছে: ৩টা notebook, <code>daily_temperature.csv</code>, ৩টা বাংলা নোট, এই স্লাইড</li>
+    <li>লোকালে চালাতে <code>drive.mount</code> বাদ দাও, CSV path সহজ করো</li>
+    <li>প্রতিটা মডেল = <b>ডেটা → প্রস্তুতি → মডেল → compile → fit → evaluate</b></li>
+  </ul>
+  <p class="small" style="opacity:0.6">Made with reveal.js</p>
+</section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+<script>
+  Reveal.initialize({
+    hash: true,
+    slideNumber: 'c/t',
+    transition: 'slide',
+    plugins: [ RevealHighlight, RevealNotes ]
+  });
+</script>
+</body>
+</html>
